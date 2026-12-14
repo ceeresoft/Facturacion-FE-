@@ -752,7 +752,7 @@ IF OBJECT_ID(N'dbo.[Face Cnsta Salud Prepagada]', N'V') IS NOT NULL
   DROP VIEW [dbo].[Face Cnsta Salud Prepagada];
 GO
 CREATE VIEW [dbo].[Face Cnsta Salud Prepagada]
-AS
+AS 
 SELECT DISTINCT 
                   TOP (100) PERCENT fc.[Id Factura] AS IdFactura, fc.[No Factura] AS NoFactura, fc.[Id EmpresaV] AS IdEmpresaV, fc.[Fecha Factura] AS FechaFactura, CASE WHEN SUM(ctp.[Valor de Cuota Cuotas Pactadas Tratamiento]) IS NULL 
                   THEN 0 ELSE SUM(ctp.[Valor de Cuota Cuotas Pactadas Tratamiento]) END AS [Cobro a EPS], CASE WHEN SUM(cpit.[Valor de Cuota Cuotas Pactadas Inicial Tratamiento]) IS NULL 
