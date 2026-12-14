@@ -9,6 +9,7 @@ import {
   mapFormaPagoXml,
   resolverCodigoMunicipioDian,
   folioSinCerosIzquierda,
+  esTipoConAnticiposPrepagada,
   txt,
 } from "./xmlHelpers.js";
 import {
@@ -234,7 +235,7 @@ export async function cargarDatosXmlFactura(numero, idEmpresaV) {
 
   let recaudoRows = [];
   let totalAnticipos = 0;
-  if (tipoFactura === "SS01") {
+  if (esTipoConAnticiposPrepagada(tipoFactura)) {
     recaudoRows = await queryRows(
       pool,
       `SELECT * FROM [Face Cnsta Salud Recaudo Prepagada]

@@ -10,7 +10,7 @@
  *     ENC  → Encabezado (tipo documento, emisor, adquiriente, fechas)
  *     EMI  → Emisor (empresa prestadora)
  *     ADQ  → Adquiriente / responsable de pago (entidad o paciente)
- *     ANT  → Anticipos (solo facturas prepagadas SS01)
+ *     ANT  → Anticipos (prepagadas SS01 / SS05)
  *     TOT  → Totales monetarios
  *     TIM  → Impuestos consolidados (IVA)
  *     DSC  → Descuentos generales
@@ -25,7 +25,12 @@
  */
 
 import { create } from "xmlbuilder2";
-import { appendFlat, resolverCodigoMunicipioDian, txt } from "./xmlHelpers.js";
+import {
+  appendFlat,
+  esTipoConAnticiposPrepagada,
+  resolverCodigoMunicipioDian,
+  txt,
+} from "./xmlHelpers.js";
 
 function codigoMunicipioEmisor(emisor) {
   return resolverCodigoMunicipioDian(
@@ -116,10 +121,10 @@ function asNumber(value) {
 
 /**
  * Montos por ítem según tipo de factura de salud.
- * SS01 (prepagada/recaudo): usa ValorConCopago en lugar de ValorItem/ValorTotalItem.
+ * SS01/SS05 (prepagada): usa ValorConCopago en lugar de ValorItem/ValorTotalItem.
  */
 function calcularMontosItem(lineaDetalle, tipoFactura) {
-  const esPrepagada = tipoFactura === "SS01";
+  const esPrepagada = esTipoConAnticiposPrepagada(tipoFactura);
   return {
     total: esPrepagada ? lineaDetalle.ValorConCopago : lineaDetalle.ValorTotalItem,
     unitario: esPrepagada ? lineaDetalle.ValorConCopago : lineaDetalle.ValorItem,
@@ -184,7 +189,7 @@ function buildCslUsuarioBeneficiario(documento, paciente) {
  * @param {Array}  datosXml.items - Líneas de detalle
  * @param {Array}  datosXml.impuestos - Bases e IVA consolidados
  * @param {Array}  datosXml.baseImponible - Totales base imponible (TOT_3)
- * @param {number} [datosXml.totalAnticipos] - Suma copagos prepagados (SS01)
+ * @param {number} [datosXml.totalAnticipos] - Suma copagos prepagados (SS01/SS05)
  * @param {string} [datosXml.observaciones] - Texto libre de la factura
  * @returns {string} XML con formato legible (prettyPrint)
  */
@@ -345,11 +350,14 @@ export function buildFacturaXml(datosXml) {
     ["GTA_2", "IVA"],
   ]);
 
-  // ─── ANT: Anticipos / copagos prepagados (solo SS01 con recaudo) ─────────
-  if (tipoFactura === "SS01" && totalAnticipos > 0) {
+  // ─── ANT: Anticipos / copagos prepagados (SS01 / SS05) ───────────────────
+  // SS05 (Facturatech FTS38): el nodo ANT es obligatorio aunque el valor sea 0.
+  const conAnticipos = esTipoConAnticiposPrepagada(tipoFactura);
+  const montoAnticipos = Number(totalAnticipos) || 0;
+  if (conAnticipos && (tipoFactura === "SS05" || montoAnticipos > 0)) {
     const bloqueAnticipos = documento.ele("ANT");
     appendFlat(bloqueAnticipos, [
-      ["ANT_1", totalAnticipos],
+      ["ANT_1", montoAnticipos],
       ["ANT_2", "COP"],
       ["ANT_3", factura.fechaF],
       ["ANT_4", factura.horaCreacion],
@@ -361,12 +369,11 @@ export function buildFacturaXml(datosXml) {
   }
 
   // ─── TOT: Totales de la factura ──────────────────────────────────────────
-  // La lógica replica el PHP: SS01 suma anticipos en TOT_1/TOT_7/TOT_13.
+  // Replica el PHP: prepagada suma anticipos en TOT_1/TOT_7/TOT_13.
   const bloqueTotales = documento.ele("TOT");
-  const totalBrutoConAnticipos =
-    tipoFactura === "SS01"
-      ? factura.totalBrutoDesc + totalAnticipos
-      : factura.totalBrutoDesc;
+  const totalBrutoConAnticipos = conAnticipos
+    ? factura.totalBrutoDesc + totalAnticipos
+    : factura.totalBrutoDesc;
   bloqueTotales.ele("TOT_1").txt(txt(totalBrutoConAnticipos));
   bloqueTotales.ele("TOT_2").txt("COP");
 
@@ -386,20 +393,17 @@ export function buildFacturaXml(datosXml) {
 
   if (tieneRetenciones) {
     bloqueTotales.ele("TOT_5").txt(txt(factura.totalBrutoImpDesc));
-  } else if (tipoFactura === "SS01") {
-    bloqueTotales.ele("TOT_5").txt(txt(factura.totF));
   } else {
     bloqueTotales.ele("TOT_5").txt(txt(factura.totF));
   }
   bloqueTotales.ele("TOT_6").txt("COP");
 
   if (factura.descuentoGeneral !== 0 || tieneRetenciones) {
-    const totalConDescuentoOImpuestos =
-      tipoFactura === "SS01"
-        ? factura.totalBrutoImpDesc + totalAnticipos
-        : factura.totalBrutoImpDesc;
+    const totalConDescuentoOImpuestos = conAnticipos
+      ? factura.totalBrutoImpDesc + totalAnticipos
+      : factura.totalBrutoImpDesc;
     bloqueTotales.ele("TOT_7").txt(txt(totalConDescuentoOImpuestos));
-  } else if (tipoFactura === "SS01") {
+  } else if (conAnticipos) {
     bloqueTotales
       .ele("TOT_7")
       .txt(txt(factura.totalBrutoDesc + totalAnticipos));
@@ -413,7 +417,7 @@ export function buildFacturaXml(datosXml) {
     bloqueTotales.ele("TOT_10").txt("COP");
   }
 
-  if (tipoFactura === "SS01") {
+  if (conAnticipos) {
     bloqueTotales.ele("TOT_13").txt(txt(totalAnticipos));
     bloqueTotales.ele("TOT_14").txt("COP");
   }
@@ -561,13 +565,13 @@ export function buildFacturaXml(datosXml) {
 
     if (tipoFactura === "SS06") {
       datosSectorSalud.ele("SLD_2").txt("04"); // Copago / particular
-    } else if (tipoFactura === "SS01") {
-      datosSectorSalud.ele("SLD_2").txt("03"); // Prepagada / recaudo
+    } else if (esTipoConAnticiposPrepagada(tipoFactura)) {
+      datosSectorSalud.ele("SLD_2").txt("03"); // Prepagada / recaudo (SS01/SS05)
     } else {
       datosSectorSalud.ele("SLD_2").txt("01"); // Factura a EPS u otros
     }
 
-    if (tipoFactura === "SS01") {
+    if (esTipoConAnticiposPrepagada(tipoFactura)) {
       datosSectorSalud.ele("SLD_3").txt("11");
     } else {
       datosSectorSalud.ele("SLD_3").txt("15");

@@ -4,6 +4,15 @@ export function txt(value) {
 }
 
 /**
+ * Tipos de operación salud que llevan anticipos/copagos prepagados (bloque ANT + TOT_13).
+ * SS01: lógica estándar del repo.
+ * SS05: usado en algunas BD cliente (p. ej. Monsalvo) como prepagada con copagos.
+ */
+export function esTipoConAnticiposPrepagada(tipoFactura) {
+  return tipoFactura === "SS01" || tipoFactura === "SS05";
+}
+
+/**
  * Quita ceros a la izquierda del folio (0005001 → 5001) para Facturatech/DIAN.
  * Si no es un número entero, deja el valor original.
  */

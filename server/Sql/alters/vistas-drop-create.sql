@@ -753,34 +753,17 @@ IF OBJECT_ID(N'dbo.[Face Cnsta Salud Prepagada]', N'V') IS NOT NULL
 GO
 CREATE VIEW [dbo].[Face Cnsta Salud Prepagada]
 AS
-SELECT DISTINCT TOP (100) PERCENT
-  fc.[Id Factura] AS IdFactura,
-  fc.[No Factura] AS NoFactura,
-  fc.[Id EmpresaV] AS IdEmpresaV,
-  fc.[Fecha Factura] AS FechaFactura,
-  CASE WHEN SUM(ctp.[Valor de Cuota Cuotas Pactadas Tratamiento]) IS NULL THEN 0 ELSE SUM(ctp.[Valor de Cuota Cuotas Pactadas Tratamiento]) END AS [Cobro a EPS],
-  CASE WHEN SUM(cpit.[Valor de Cuota Cuotas Pactadas Inicial Tratamiento]) IS NULL THEN 0 ELSE SUM(cpit.[Valor de Cuota Cuotas Pactadas Inicial Tratamiento]) END AS Copagos,
-  CASE
-    WHEN RTRIM(LTRIM(REPLACE(REPLACE(fc.[Documento Responsable], CHAR(13), ''), CHAR(10), ''))) <> RTRIM(LTRIM(REPLACE(REPLACE(pl.[Documento Responsable], CHAR(13), ''), CHAR(10), ''))) THEN 'SS07'
-    WHEN RTRIM(LTRIM(REPLACE(REPLACE(fc.[Documento Responsable], CHAR(13), ''), CHAR(10), ''))) = RTRIM(LTRIM(REPLACE(REPLACE(pl.[Documento Responsable], CHAR(13), ''), CHAR(10), ''))) THEN 'SS06'
-    ELSE 'SS01'
-  END AS TipoFactura
-FROM dbo.[Plan de Tratamiento Tratamientos] AS pl
-INNER JOIN dbo.Factura AS fc
-INNER JOIN dbo.FacturaII AS fii
-  ON fc.[Id Factura] = fii.[Id Factura]
-  ON pl.[Id Plan de Tratamiento] = fii.[Id Plan de Tratamiento]
-LEFT OUTER JOIN dbo.[Cuotas Pactadas Tratamiento] AS ctp
-  ON pl.[Id Plan de Tratamiento Tratamientos] = ctp.[Id Plan de Tratamiento Tratamientos]
-LEFT OUTER JOIN dbo.[Cuotas Pactadas Inicial Tratamiento] AS cpit
-  ON pl.[Id Plan de Tratamiento Tratamientos] = cpit.[Id Plan de Tratamiento Tratamientos]
-GROUP BY
-  fc.[Id Factura],
-  fc.[No Factura],
-  fc.[Id EmpresaV],
-  fc.[Fecha Factura],
-  RTRIM(LTRIM(REPLACE(REPLACE(fc.[Documento Responsable], CHAR(13), ''), CHAR(10), ''))),
-  RTRIM(LTRIM(REPLACE(REPLACE(pl.[Documento Responsable], CHAR(13), ''), CHAR(10), '')))
+SELECT DISTINCT 
+                  TOP (100) PERCENT fc.[Id Factura] AS IdFactura, fc.[No Factura] AS NoFactura, fc.[Id EmpresaV] AS IdEmpresaV, fc.[Fecha Factura] AS FechaFactura, CASE WHEN SUM(ctp.[Valor de Cuota Cuotas Pactadas Tratamiento]) IS NULL 
+                  THEN 0 ELSE SUM(ctp.[Valor de Cuota Cuotas Pactadas Tratamiento]) END AS [Cobro a EPS], CASE WHEN SUM(cpit.[Valor de Cuota Cuotas Pactadas Inicial Tratamiento]) IS NULL 
+                  THEN 0 ELSE SUM(cpit.[Valor de Cuota Cuotas Pactadas Inicial Tratamiento]) END AS Copagos, 
+                  CASE WHEN fc.[Documento Responsable] <> pl.[Documento Responsable] THEN 'SS07' WHEN SUM(cpit.[Valor de Cuota Cuotas Pactadas Inicial Tratamiento]) IS NULL THEN 'SS06' ELSE 'SS01' END AS TipoFactura
+FROM     dbo.[Plan de Tratamiento Tratamientos] AS pl INNER JOIN
+                  dbo.Factura AS fc INNER JOIN
+                  dbo.FacturaII AS fii ON fc.[Id Factura] = fii.[Id Factura] ON pl.[Id Plan de Tratamiento] = fii.[Id Plan de Tratamiento] LEFT OUTER JOIN
+                  dbo.[Cuotas Pactadas Tratamiento] AS ctp ON pl.[Id Plan de Tratamiento Tratamientos] = ctp.[Id Plan de Tratamiento Tratamientos] LEFT OUTER JOIN
+                  dbo.[Cuotas Pactadas Inicial Tratamiento] AS cpit ON pl.[Id Plan de Tratamiento Tratamientos] = cpit.[Id Plan de Tratamiento Tratamientos]
+GROUP BY fc.[Id Factura], fc.[No Factura], fc.[Id EmpresaV], fc.[Fecha Factura], fc.[Documento Responsable], pl.[Documento Responsable]
 GO
 
 
