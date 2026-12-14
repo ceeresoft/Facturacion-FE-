@@ -391,25 +391,35 @@ export function buildFacturaXml(datosXml) {
     factura.porceReteIva !== 0 ||
     factura.porceReteIca !== 0;
 
-  if (tieneRetenciones) {
+  // Mismos importes que se escriben en TOT_7.
+  let valorTot7;
+  if (factura.descuentoGeneral !== 0 || tieneRetenciones) {
+    valorTot7 = conAnticipos
+      ? factura.totalBrutoImpDesc + totalAnticipos
+      : factura.totalBrutoImpDesc;
+  } else if (conAnticipos) {
+    valorTot7 = factura.totalBrutoDesc + totalAnticipos;
+  } else {
+    valorTot7 = factura.totF;
+  }
+
+  if (tipoFactura === "SS01") {
+    // TOT_5 = TOT_7 − descuentos + cargos − anticipos.
+    // TOT_9 solo se emite si descuentoGeneral !== 0; el XML no incluye cargos.
+    const descuentoTot9 =
+      factura.descuentoGeneral !== 0 ? Number(factura.descuentoGeneral) || 0 : 0;
+    const cargosXml = 0;
+    const anticipoTot = Number(totalAnticipos) || 0;
+    const valorTot5 = Number(valorTot7) - descuentoTot9 + cargosXml - anticipoTot;
+    bloqueTotales.ele("TOT_5").txt(txt(valorTot5));
+  } else if (tieneRetenciones) {
     bloqueTotales.ele("TOT_5").txt(txt(factura.totalBrutoImpDesc));
   } else {
     bloqueTotales.ele("TOT_5").txt(txt(factura.totF));
   }
   bloqueTotales.ele("TOT_6").txt("COP");
 
-  if (factura.descuentoGeneral !== 0 || tieneRetenciones) {
-    const totalConDescuentoOImpuestos = conAnticipos
-      ? factura.totalBrutoImpDesc + totalAnticipos
-      : factura.totalBrutoImpDesc;
-    bloqueTotales.ele("TOT_7").txt(txt(totalConDescuentoOImpuestos));
-  } else if (conAnticipos) {
-    bloqueTotales
-      .ele("TOT_7")
-      .txt(txt(factura.totalBrutoDesc + totalAnticipos));
-  } else {
-    bloqueTotales.ele("TOT_7").txt(txt(factura.totF));
-  }
+  bloqueTotales.ele("TOT_7").txt(txt(valorTot7));
   bloqueTotales.ele("TOT_8").txt("COP");
 
   if (factura.descuentoGeneral !== 0) {
